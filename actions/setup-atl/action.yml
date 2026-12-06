@@ -1,5 +1,5 @@
 # Pulls the installed algotradelib for this runner and adds it to CMAKE_PREFIX_PATH.
-# The package holds the library, Boost and Eigen, published by the library's package workflow:
+# The package holds the library and Boost, published by the library's package workflow:
 #
 #   - uses: algotradelib/.github/actions/setup-atl@main
 #   - run: cmake -S . -B build
@@ -16,7 +16,7 @@
 # the next publish; a fixed build waits for a release.
 
 name: setup-atl
-description: Download the installed algotradelib, Boost and Eigen for this runner and add them to CMAKE_PREFIX_PATH.
+description: Download the installed algotradelib and Boost for this runner and add them to CMAKE_PREFIX_PATH.
 
 inputs:
   channel:
