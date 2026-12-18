@@ -5,7 +5,7 @@
 ## algotradelib is an event-driven algorithmic trading system based on C++.
 
 - [algotradelib](https://github.com/algotradelib/algotradelib): A header-only C++ library for algorithmic trading.
-- [pyatl](https://github.com/algotradelib/pyatl): Python strategies
+- [pyatl](https://github.com/algotradelib/pyatl): Python API for backtests and live trading, with brokers written in Python
 
 ![algotradelib and its tools](images/organization.png)
 
