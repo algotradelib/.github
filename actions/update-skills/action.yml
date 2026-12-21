@@ -1,0 +1,95 @@
+# Copies the skills a tool names from its checkout into algotradelib/skills, the marketplace for Claude Code and Codex,
+# under plugins/<repository name>/skills/, which then holds exactly those:
+#
+#   - uses: actions/checkout@v7
+#     with:
+#       ref: main
+#   - uses: algotradelib/.github/actions/update-skills@main
+#     with:
+#       skills: |
+#         cmdatl-agent
+#         cmdatl-strategy
+#       token: ${{ secrets.ALGOTRADELIB_PAGE_PAT }}
+#
+# The token must be able to push to algotradelib/skills: the job's own GITHUB_TOKEN cannot reach another repository.
+
+name: update-skills
+description: Copy this repository's named skills into its plugin in algotradelib/skills.
+
+inputs:
+  skills:
+    description: The skills to copy, folder names in the repository's skills/, one per line.
+    required: true
+  token:
+    description: A token that can push to algotradelib/skills.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PLUGIN: ${{ github.event.repository.name }}
+        SKILLS: ${{ inputs.skills }}
+        TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        names=()
+        while read -r name; do
+          if [ -z "$name" ]; then
+            continue
+          fi
+          if ! [[ "$name" =~ ^[a-z0-9-]+$ ]]; then
+            echo "::error::update-skills: '$name' is not a skill's folder name"
+            exit 1
+          fi
+          if [ ! -f "skills/$name/SKILL.md" ]; then
+            echo "::error::update-skills: skills/$name/SKILL.md does not exist"
+            exit 1
+          fi
+          names+=("$name")
+        done <<< "$SKILLS"
+        if [ "${#names[@]}" = 0 ]; then
+          echo "::error::update-skills needs at least one skill"
+          exit 1
+        fi
+        source=$PWD
+        commit=$(git rev-parse HEAD)
+        # The token, and the header made of it, never appear in the log.
+        echo "::add-mask::$TOKEN"
+        auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+        echo "::add-mask::$auth"
+        export GIT_CONFIG_COUNT=1
+        export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+        export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+        dir=$(mktemp -d "$RUNNER_TEMP/skills.XXXXXX")
+        trap 'rm -rf "$dir"' EXIT
+        git clone -q "https://github.com/algotradelib/skills.git" "$dir"
+        cd "$dir"
+        if [ ! -f "plugins/$PLUGIN/.claude-plugin/plugin.json" ]; then
+          echo "::error::algotradelib/skills has no plugin '$PLUGIN'"
+          exit 1
+        fi
+        target="plugins/$PLUGIN/skills"
+        rm -rf "$target"
+        mkdir "$target"
+        for name in "${names[@]}"; do
+          cp -R "$source/skills/$name" "$target/"
+        done
+        git add -A "$target"
+        if git diff --cached --quiet; then
+          echo "$target already matches ${commit:0:7}"
+          exit 0
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git commit -qm "$PLUGIN: skills from ${commit:0:7}"
+        # Another tool's update may land first: replay this one on top, a few times.
+        for _ in 1 2 3; do
+          if git push -q; then
+            exit 0
+          fi
+          git pull -q --rebase
+        done
+        echo "::error::algotradelib/skills could not be pushed after three attempts"
+        exit 1
