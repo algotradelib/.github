@@ -1,0 +1,27 @@
+# Releases the pushed tag v<major>.<minor>.<patch> on GitHub, with that version's part of CHANGELOG.md as the notes:
+#
+#   on:
+#     push:
+#       tags: ['v[0-9]+.[0-9]+.[0-9]+']
+#   permissions:
+#     contents: write
+#   ...
+#       - uses: actions/checkout@v7
+#       - uses: algotradelib/.github/actions/release@main
+#
+# It fails, and releases nothing, on another ref, a version CHANGELOG.md does not have, or a release that exists.
+# The release starts no `on: release` workflow (GitHub's rule for the job's own token): what follows a release takes the
+# tag push as its trigger too.
+
+name: release
+description: Release the pushed version tag on GitHub, with its part of CHANGELOG.md as the notes.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REF: ${{ github.ref }}
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
+      run: '"$GITHUB_ACTION_PATH/release.sh"'

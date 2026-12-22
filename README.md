@@ -11,7 +11,8 @@ Use them as `algotradelib/.github/actions/<name>@main`; a change here changes ev
 | `setup-atl` | Downloads the installed algotradelib (with Boost) for the runner and adds it to `CMAKE_PREFIX_PATH`; output `path`. |
 | `setup-atlc` | Downloads atlc for the runner and puts it on `PATH`; outputs `path` and `atlc`. |
 | `setup-atlbroker` | Downloads atlbroker for the runner and puts it on `PATH`; outputs `path` and `atlbroker`. |
-| `format-check` | Checks C++ files against the repository's `.clang-format`, with no visual alignment and no padded comments; inputs `files`, `exclude`, `markdown`, `tabs`. |
+| `format-check` | Checks C++ files against the repository's `.clang-format`, with no visual alignment and no padded comments, Rust with `cargo fmt --check` where there is a `Cargo.toml`, and `CHANGELOG.md` where there is one (below); inputs `files`, `exclude`, `markdown`, `tabs`. |
+| `release` | Releases the pushed tag `v<major>.<minor>.<patch>` on GitHub, with that version's part of `CHANGELOG.md` as the notes. |
 | `update-tap` | Points the repository's formula in `algotradelib/homebrew-atls` at the commit just pushed to `main` (its `revision:` and a higher `version`), and pushes the tap; inputs `formula`, `token` (one that can push to the tap), `commit` and `committed-at` (the pushed head commit by default; from a `workflow_run` after CI, the tested one). |
 | `update-skills` | Copies the named skills from the repository's checkout into its plugin in `algotradelib/skills` (which then holds exactly those) and pushes it; inputs `skills` (folder names in `skills/`, one per line) and `token` (one that can push to `algotradelib/skills`). |
 
@@ -33,3 +34,36 @@ steps:
 
 `actions/format-check/check-format.sh` runs the same check locally, from a repository's root, with that repository's lists:
 `FORMAT_FILES='*.hpp *.cpp' FORMAT_MARKDOWN='README*.md' path/to/.github/actions/format-check/check-format.sh`.
+
+## Changelog and release
+
+`format-check` holds a `CHANGELOG.md` to this form of [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/):
+
+- The first line is `# Changelog`.
+- A version is `## [X.Y.Z] - YYYY-MM-DD`, with ` [YANKED]` after a yanked one; no pre-release version, no inline link.
+- The highest version comes first; `## [Unreleased]`, if there is one, comes before them all.
+- A category is `### Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`, once in a version and never empty.
+- A released version has something under it.
+- A link definition is on one line: `[name]: url`.
+
+`release` then needs one workflow, `.github/workflows/release.yaml`:
+
+```yaml
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: algotradelib/.github/actions/release@main
+```
+
+The release starts no `on: release` workflow; a workflow that follows a release takes the same tag trigger.
