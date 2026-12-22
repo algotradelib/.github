@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 # Releases the tag in REF (refs/tags/v<major>.<minor>.<patch>) with its part of ./CHANGELOG.md, for the release action.
-# Environment: REF, and gh's GH_REPO and GH_TOKEN.
+# The release is named <repository> <version>. Environment: REF, and gh's GH_REPO (<owner>/<repository>) and GH_TOKEN.
 
 set -eu
 
@@ -22,4 +22,4 @@ if ! awk -v version="${tag#v}" -f "$here/release-notes.awk" CHANGELOG.md > "$not
     echo "::error::release: no notes for $tag in CHANGELOG.md"
     exit 1
 fi
-gh release create "$tag" --verify-tag --title "$tag" --notes-file "$notes"
+gh release create "$tag" --verify-tag --title "${GH_REPO##*/} ${tag#v}" --notes-file "$notes"
