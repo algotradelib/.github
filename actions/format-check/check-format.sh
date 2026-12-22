@@ -9,9 +9,11 @@
 #    (`<<` under `<<`, a literal under a literal, a ternary hung from a `(`), so this is checked apart.
 # 3. Padded trailing comments: no `//` after two or more spaces, in code, doc comments or the Markdown files.
 # 4. With FORMAT_TABS=true, no tab in the C++ files.
+# 5. rustfmt: `cargo fmt --check` for every Cargo.toml, where the repository has one.
+# 6. The changelog's form, where the repository has a CHANGELOG.md at its root (`check-changelog.awk`).
 #
 # Use the clang-format the action installs (`pipx install clang-format==23.1.3`); another version may format
-# differently. To fix a file: `clang-format -i <file>`.
+# differently. To fix a file: `clang-format -i <file>`, or `cargo fmt`.
 #
 # Environment, each a space-separated list of git pathspecs:
 #   FORMAT_FILES     the C++ files (default: *.hpp *.cpp); extensionless headers by name or :(glob)include/<name>/*
@@ -89,6 +91,17 @@ if [ "$FORMAT_TABS" = true ]; then
         printf '%s\n' "$tabs" | sed 's/^\([^:]*:[0-9]*\):.*/\1: a tab/'
         failed=1
     fi
+fi
+
+manifests=$(git ls-files -- Cargo.toml '*/Cargo.toml')
+for manifest in $manifests; do
+    if ! cargo fmt --check --manifest-path "$manifest"; then
+        failed=1
+    fi
+done
+
+if [ -n "$(git ls-files -- CHANGELOG.md)" ] && ! awk -f "$here/check-changelog.awk" CHANGELOG.md; then
+    failed=1
 fi
 
 exit "$failed"
