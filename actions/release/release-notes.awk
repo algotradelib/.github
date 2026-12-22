@@ -17,6 +17,12 @@ function fail(msg) {
   text = 1
 }
 
+# A fence in a list item ends with the item, closed or not.
+fence != "" && match($0, /^ *[^ \t]/) && RLENGTH <= margin {
+  unclosed = 1
+  fence = ""
+}
+
 fence != "" {
   if (match($0, /^ ? ? ?(```+|~~~+)[ \t]*$/)) {
     mark = $0
@@ -30,28 +36,28 @@ fence != "" {
 
 text && match($0, /^ ? ? ?(```+|~~~+)/) {
   fence = substr($0, 1, RLENGTH)
-  gsub(/ /, "", fence)
+  margin = gsub(/ /, "", fence)
   text = 0
 }
 
-text && /^##([^#]|$)/ {
-  inside = index($0, "## [" version "]") == 1
+text && /^ ? ? ?##([^#]|$)/ {
+  inside = index($0, "## [" version "] - ") == 1
   matches += inside
   next
 }
 
-text && /^\[[^]]+\]:[ \t]*$/ {
+text && /^ ? ? ?\[[^]]+\]:[ \t]*$/ {
   wrapped = FNR
   next
 }
 
-text && /^\[[^]]+\]:[ \t]*[^ \t]/ {
+text && /^ ? ? ?\[[^]]+\]:[ \t]*[^ \t]/ {
   links = links $0 "\n"
   next
 }
 
 inside {
-  if (!text || $0 !~ /^([ \t]*|###.*)$/) {
+  if (!text || $0 !~ /^([ \t]*| ? ? ?###([^#].*)?)$/) {
     noted = 1
   }
   if (notes != "" || $0 !~ /^[ \t]*$/) {
@@ -68,6 +74,9 @@ END {
   }
   if (!noted) {
     fail("CHANGELOG.md has nothing under [" version "]")
+  }
+  if (unclosed || fence != "") {
+    fail("CHANGELOG.md has a code fence that is not closed")
   }
   if (wrapped) {
     fail("CHANGELOG.md:" wrapped ": a link definition must be on one line")

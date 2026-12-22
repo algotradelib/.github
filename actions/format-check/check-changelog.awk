@@ -56,6 +56,12 @@ NR == 1 && $0 != "# Changelog" {
   report(1, "the first line must be: # Changelog")
 }
 
+# A fence in a list item ends with the item, closed or not.
+fence != "" && match($0, /^ *[^ \t]/) && RLENGTH <= margin {
+  report(fence_line, "a code fence is not closed")
+  fence = ""
+}
+
 # Fenced code is content, never a heading.
 fence != "" {
   if (match($0, /^ ? ? ?(```+|~~~+)[ \t]*$/)) {
@@ -70,12 +76,13 @@ fence != "" {
 
 match($0, /^ ? ? ?(```+|~~~+)/) {
   fence = substr($0, 1, RLENGTH)
-  gsub(/ /, "", fence)
+  margin = gsub(/ /, "", fence)
+  fence_line = FNR
   filled = noted = 1
   next
 }
 
-/^##([^#]|$)/ {
+/^ ? ? ?##([^#]|$)/ {
   end_version()
   versions++
   filled = noted = 0
@@ -106,9 +113,9 @@ match($0, /^ ? ? ?(```+|~~~+)/) {
   next
 }
 
-/^###([^#]|$)/ {
+/^ ? ? ?###([^#]|$)/ {
   end_category()
-  category = substr($0, 5)
+  category = $2
   category_line = FNR
   filled = 0
   if (version == "") {
@@ -123,13 +130,13 @@ match($0, /^ ? ? ?(```+|~~~+)/) {
   next
 }
 
-/^\[[^]]+\]:[ \t]*$/ {
+/^ ? ? ?\[[^]]+\]:[ \t]*$/ {
   report(FNR, "a link definition must be on one line: [name]: url")
   next
 }
 
 # Neither a blank line nor a link definition is content.
-/^[ \t]*$/ || /^\[[^]]+\]:[ \t]*[^ \t]/ {
+/^[ \t]*$/ || /^ ? ? ?\[[^]]+\]:[ \t]*[^ \t]/ {
   next
 }
 
@@ -143,7 +150,7 @@ END {
     exit 1
   }
   if (fence != "") {
-    report(NR, "a code fence is not closed")
+    report(fence_line, "a code fence is not closed")
   }
   end_version()
   exit found
