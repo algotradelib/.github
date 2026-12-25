@@ -1,20 +1,18 @@
-# Pulls the installed algotradelib, adds it to CMAKE_PREFIX_PATH, and installs Boost.
-# The library's package workflow publishes the package; Boost comes from apt, Homebrew or vcpkg:
+# Pulls the installed algotradelib, adds it to CMAKE_PREFIX_PATH, and installs Boost and OpenSSL.
+# The library's package workflow publishes the package; the other two come from apt or Homebrew.
+# On Windows Boost comes from vcpkg, and OpenSSL is the runner's own:
 #
 #   - uses: algotradelib/.github/actions/setup-atl@main
 #   - run: cmake -S . -B build
 #
 # vcpkg's Boost is static, with the shared CRT in Release (/MD); /MDd or /MT needs its own.
 #
-# OpenSSL 3 is not in the package; it comes from the runner.
-# On macOS, pass OPENSSL_ROOT_DIR=$(brew --prefix openssl@3) to CMake, since Homebrew's openssl@3 is keg-only.
-#
 # The tag moves with the library's main branch.
 # Before the library's first release only the latest build is kept, so a digest whose tag has moved lasts only until
 # the next publish; a fixed build waits for a release.
 
 name: setup-atl
-description: Download the installed algotradelib, add it to CMAKE_PREFIX_PATH, and install Boost.
+description: Download the installed algotradelib, add it to CMAKE_PREFIX_PATH, and install Boost and OpenSSL.
 
 inputs:
   channel:
@@ -36,20 +34,17 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Boost
+    - name: Boost and OpenSSL
       shell: bash
       run: |
         case "$RUNNER_OS" in
-          Linux) sudo apt-get update && sudo apt-get install -y libboost-json-dev ;;
-          macOS)
-            HOMEBREW_NO_AUTO_UPDATE=1 brew install boost
-            # Boost's own folder: /opt/homebrew/include would put Homebrew's OpenSSL 4 headers before OpenSSL 3's.
-            echo "Boost_ROOT=$(brew --prefix boost)" >> "$GITHUB_ENV"
-            ;;
+          Linux) sudo apt-get update && sudo apt-get install -y libboost-json-dev libssl-dev ;;
+          macOS) HOMEBREW_NO_AUTO_UPDATE=1 brew install boost openssl ;;
           Windows)
             triplet=x64-windows-static-md-release
             "$VCPKG_INSTALLATION_ROOT/vcpkg" install --triplet $triplet boost-asio boost-beast boost-crc boost-json
-            echo "Boost_ROOT=$(cygpath -m "$VCPKG_INSTALLATION_ROOT")/installed/$triplet" >> "$GITHUB_ENV"
+            prefix="$(cygpath -m "$VCPKG_INSTALLATION_ROOT")/installed/$triplet"
+            echo "CMAKE_PREFIX_PATH=$prefix${CMAKE_PREFIX_PATH:+;$CMAKE_PREFIX_PATH}" >> "$GITHUB_ENV"
             ;;
         esac
 
