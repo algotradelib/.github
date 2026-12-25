@@ -29,8 +29,8 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 if ! top=$(git rev-parse --show-toplevel); then
-    echo "check-format: run it inside a git checkout (in CI, after actions/checkout)" >&2
-    exit 1
+  echo "check-format: run it inside a git checkout (in CI, after actions/checkout)" >&2
+  exit 1
 fi
 cd "$top"
 CLANG_FORMAT=${CLANG_FORMAT:-clang-format}
@@ -41,20 +41,20 @@ FORMAT_TABS=${FORMAT_TABS:-false}
 failed=0
 
 case "$FORMAT_TABS" in
-    true | false) ;;
-    *)
-        echo "check-format: FORMAT_TABS must be true or false, not $FORMAT_TABS" >&2
-        exit 1
-        ;;
+  true | false) ;;
+  *)
+    echo "check-format: FORMAT_TABS must be true or false, not $FORMAT_TABS" >&2
+    exit 1
+    ;;
 esac
 
 # The lists are pathspecs for git, never globs for the shell.
 set -f
 
 excludes() {
-    for path in $FORMAT_EXCLUDE; do
-        printf ':(exclude)%s\n' "$path"
-    done
+  for path in $FORMAT_EXCLUDE; do
+    printf ':(exclude)%s\n' "$path"
+  done
 }
 
 # Listed once; a git error (a malformed pathspec) stops the run here instead of skipping a check.
@@ -64,44 +64,44 @@ cpp=$(git ls-files -- $FORMAT_FILES $(excludes))
 markdown=$(git ls-files -- $FORMAT_MARKDOWN $(excludes))
 
 if [ -z "$cpp" ]; then
-    echo "check-format: FORMAT_FILES matches no file" >&2
-    exit 1
+  echo "check-format: FORMAT_FILES matches no file" >&2
+  exit 1
 fi
 
 if ! printf '%s\n' "$cpp" | xargs "$CLANG_FORMAT" --dry-run --Werror; then
-    failed=1
+  failed=1
 fi
 
 if ! printf '%s\n' "$cpp" | xargs awk -f "$here/check-format.awk"; then
-    failed=1
+  failed=1
 fi
 
 # A line whose first non-blank characters are `//` is skipped: commented-out code keeps its own indentation.
 padded=$(
-    printf '%s\n' "$cpp" "$markdown" | grep -v '^$' | xargs grep -nE '[^ ] {2,}//' /dev/null | grep -vE '^[^:]+:[0-9]+: *//' || true
+  printf '%s\n' "$cpp" "$markdown" | grep -v '^$' | xargs grep -nE '[^ ] {2,}//' /dev/null | grep -vE '^[^:]+:[0-9]+: *//' || true
 )
 if [ -n "$padded" ]; then
-    printf '%s\n' "$padded" | sed 's/^\([^:]*:[0-9]*\):.*/\1: a trailing comment after more than one space/'
-    failed=1
+  printf '%s\n' "$padded" | sed 's/^\([^:]*:[0-9]*\):.*/\1: a trailing comment after more than one space/'
+  failed=1
 fi
 
 if [ "$FORMAT_TABS" = true ]; then
-    tabs=$(printf '%s\n' "$cpp" | xargs grep -n "$(printf '\t')" /dev/null || true)
-    if [ -n "$tabs" ]; then
-        printf '%s\n' "$tabs" | sed 's/^\([^:]*:[0-9]*\):.*/\1: a tab/'
-        failed=1
-    fi
+  tabs=$(printf '%s\n' "$cpp" | xargs grep -n "$(printf '\t')" /dev/null || true)
+  if [ -n "$tabs" ]; then
+    printf '%s\n' "$tabs" | sed 's/^\([^:]*:[0-9]*\):.*/\1: a tab/'
+    failed=1
+  fi
 fi
 
 manifests=$(git ls-files -- Cargo.toml '*/Cargo.toml')
 for manifest in $manifests; do
-    if ! cargo fmt --check --manifest-path "$manifest"; then
-        failed=1
-    fi
+  if ! cargo fmt --check --manifest-path "$manifest"; then
+    failed=1
+  fi
 done
 
 if [ -n "$(git ls-files -- CHANGELOG.md)" ] && ! awk -f "$here/check-changelog.awk" CHANGELOG.md; then
-    failed=1
+  failed=1
 fi
 
 exit "$failed"
