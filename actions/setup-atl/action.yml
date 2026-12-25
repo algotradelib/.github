@@ -1,12 +1,10 @@
-# Pulls the installed algotradelib for this runner and adds it to CMAKE_PREFIX_PATH.
-# The package holds the library and Boost, published by the library's package workflow:
+# Pulls the installed algotradelib, adds it to CMAKE_PREFIX_PATH, and installs Boost.
+# The library's package workflow publishes the package; Boost comes from apt, Homebrew or vcpkg:
 #
 #   - uses: algotradelib/.github/actions/setup-atl@main
 #   - run: cmake -S . -B build
 #
-# Each package fits the runner's default toolchain:
-# GCC with libstdc++ on ubuntu-latest and ubuntu-26.04-arm, Apple Clang on macos-latest, MSVC with the shared CRT (/MD and /MDd) on windows-latest.
-# Another compiler or /MT needs its own build of Boost.
+# vcpkg's Boost is static, with the shared CRT in Release (/MD); /MDd or /MT needs its own.
 #
 # OpenSSL 3 is not in the package; it comes from the runner.
 # On macOS, pass OPENSSL_ROOT_DIR=$(brew --prefix openssl@3) to CMake, since Homebrew's openssl@3 is keg-only.
@@ -16,11 +14,11 @@
 # the next publish; a fixed build waits for a release.
 
 name: setup-atl
-description: Download the installed algotradelib and Boost for this runner and add them to CMAKE_PREFIX_PATH.
+description: Download the installed algotradelib, add it to CMAKE_PREFIX_PATH, and install Boost.
 
 inputs:
   channel:
-    description: Which build to pull; the tag is <channel>-<platform>. Only main exists.
+    description: Which build to pull, by its tag. Only main exists.
     required: false
     default: main
   token:
@@ -38,17 +36,22 @@ outputs:
 runs:
   using: composite
   steps:
-    - id: platform
+    - name: Boost
       shell: bash
       run: |
-        case "$RUNNER_OS-$RUNNER_ARCH" in
-          Linux-X64) platform=linux-x64 ;;
-          Linux-ARM64) platform=linux-arm64 ;;
-          macOS-ARM64) platform=macos-arm64 ;;
-          Windows-X64) platform=windows-x64 ;;
-          *) echo "::error::No installed algotradelib is published for $RUNNER_OS-$RUNNER_ARCH."; exit 1 ;;
+        case "$RUNNER_OS" in
+          Linux) sudo apt-get update && sudo apt-get install -y libboost-json-dev ;;
+          macOS)
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install boost
+            # Boost's own folder: /opt/homebrew/include would put Homebrew's OpenSSL 4 headers before OpenSSL 3's.
+            echo "Boost_ROOT=$(brew --prefix boost)" >> "$GITHUB_ENV"
+            ;;
+          Windows)
+            triplet=x64-windows-static-md-release
+            "$VCPKG_INSTALLATION_ROOT/vcpkg" install --triplet $triplet boost-asio boost-beast boost-crc boost-json
+            echo "Boost_ROOT=$(cygpath -m "$VCPKG_INSTALLATION_ROOT")/installed/$triplet" >> "$GITHUB_ENV"
+            ;;
         esac
-        echo "platform=$platform" >> "$GITHUB_OUTPUT"
 
     # v2.0.2 is the first release whose version table lists ORAS 1.3.4.
     - uses: oras-project/setup-oras@v2.0.2
@@ -59,7 +62,6 @@ runs:
       shell: bash
       env:
         CHANNEL: ${{ inputs.channel }}
-        PLATFORM: ${{ steps.platform.outputs.platform }}
         TOKEN: ${{ inputs.token }}
       run: |
         # Relative paths from here on: GNU tar in Git Bash reads D:\... as a remote host.
@@ -71,9 +73,9 @@ runs:
         if [ -n "$TOKEN" ]; then
           printf '%s' "$TOKEN" | oras login ghcr.io --registry-config auth.json -u "$GITHUB_ACTOR" --password-stdin
         fi
-        oras pull --registry-config auth.json "ghcr.io/algotradelib/algotradelib:$CHANNEL-$PLATFORM"
+        oras pull --registry-config auth.json "ghcr.io/algotradelib/algotradelib:$CHANNEL"
         rm -f auth.json
-        tar -xzf "algotradelib-$PLATFORM.tar.gz"
+        tar -xzf algotradelib.tar.gz
         path="$(pwd -W 2>/dev/null || pwd)/algotradelib"
         # CMake reads this variable as a list in the OS's own separator.
         if [ "$RUNNER_OS" = Windows ]; then sep=';'; else sep=':'; fi
