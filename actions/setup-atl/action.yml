@@ -1,14 +1,13 @@
-# Pulls the installed algotradelib for this runner and adds it to CMAKE_PREFIX_PATH.
-# The package holds the library and Boost, published by the library's package workflow:
+# Puts the installed algotradelib and Boost for this runner in one folder and adds it to CMAKE_PREFIX_PATH.
+# The library is the package its package workflow publishes; Boost is built from its official release and cached:
 #
 #   - uses: algotradelib/.github/actions/setup-atl@main
 #   - run: cmake -S . -B build
 #
-# Each package fits the runner's default toolchain:
-# GCC with libstdc++ on ubuntu-latest and ubuntu-26.04-arm, Apple Clang on macos-latest, MSVC with the shared CRT (/MD and /MDd) on windows-latest.
-# Another compiler or /MT needs its own build of Boost.
+# Boost is static, position-independent and built in Release with the runner's default compiler (on Windows /MD).
+# Another compiler, /MDd or /MT needs its own build of Boost.
 #
-# OpenSSL 3 is not in the package; it comes from the runner.
+# OpenSSL 3 comes from the runner.
 # On macOS, pass OPENSSL_ROOT_DIR=$(brew --prefix openssl@3) to CMake, since Homebrew's openssl@3 is keg-only.
 #
 # The tag moves with the library's main branch.
@@ -16,7 +15,7 @@
 # the next publish; a fixed build waits for a release.
 
 name: setup-atl
-description: Download the installed algotradelib and Boost for this runner and add them to CMAKE_PREFIX_PATH.
+description: Install algotradelib and Boost for this runner and add them to CMAKE_PREFIX_PATH.
 
 inputs:
   channel:
@@ -32,7 +31,7 @@ inputs:
 
 outputs:
   path:
-    description: The unpacked package, as a path CMake accepts on this OS; it is also added to CMAKE_PREFIX_PATH.
+    description: The folder with both, as a path CMake accepts on this OS; it is also added to CMAKE_PREFIX_PATH.
     value: ${{ steps.pull.outputs.path }}
 
 runs:
@@ -50,6 +49,53 @@ runs:
         esac
         echo "platform=$platform" >> "$GITHUB_OUTPUT"
 
+    # Boost's version and checksum are the library's (cmake/deps.cmake): change them together.
+    # Raise the key's last number when the build below changes.
+    - id: boost
+      shell: bash
+      run: |
+        rm -rf "$RUNNER_TEMP/algotradelib-package"
+        mkdir -p "$RUNNER_TEMP/algotradelib-package"
+        version=1.87.0
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "sha256=7da75f171837577a52bbf217e17f8ea576c7c246e4594d617bfde7fafd408be5" >> "$GITHUB_OUTPUT"
+        echo "key=boost-$version-$ImageOS-$ImageVersion-$RUNNER_ARCH-1" >> "$GITHUB_OUTPUT"
+
+    - id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/algotradelib-package/algotradelib
+        key: ${{ steps.boost.outputs.key }}
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: ${{ steps.boost.outputs.version }}
+        SHA256: ${{ steps.boost.outputs.sha256 }}
+      run: |
+        cd "$RUNNER_TEMP/algotradelib-package"
+        prefix="$(pwd -W 2>/dev/null || pwd)/algotradelib"
+        mkdir boost && cd boost
+        curl -fsSL -o boost.tar.xz "https://github.com/boostorg/boost/releases/download/boost-$VERSION/boost-$VERSION-cmake.tar.xz"
+        [ "$(cmake -E sha256sum boost.tar.xz | cut -d' ' -f1)" = "$SHA256" ] || { echo "::error::Boost's checksum differs."; exit 1; }
+        cmake -E tar xf boost.tar.xz
+        cmake -S "boost-$VERSION" -B build \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX="$prefix" \
+          -DBOOST_INCLUDE_LIBRARIES="asio;beast;crc;json" \
+          -DBUILD_SHARED_LIBS=OFF \
+          -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+        cmake --build build --config Release --parallel
+        cmake --install build --config Release
+        cp "boost-$VERSION/LICENSE_1_0.txt" "$prefix/"
+
+    # Before the library is there, so the cache holds Boost only.
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/algotradelib-package/algotradelib
+        key: ${{ steps.boost.outputs.key }}
+
     # v2.0.2 is the first release whose version table lists ORAS 1.3.4.
     - uses: oras-project/setup-oras@v2.0.2
       with:
@@ -63,8 +109,7 @@ runs:
         TOKEN: ${{ inputs.token }}
       run: |
         # Relative paths from here on: GNU tar in Git Bash reads D:\... as a remote host.
-        dir="$RUNNER_TEMP/algotradelib-package"
-        rm -rf "$dir" && mkdir -p "$dir" && cd "$dir"
+        cd "$RUNNER_TEMP/algotradelib-package"
         # A credentials file of its own, so the caller's own login is left alone.
         # Without a token the pull is anonymous, even if the job logged in to ghcr.io earlier.
         echo '{}' > auth.json
@@ -73,7 +118,8 @@ runs:
         fi
         oras pull --registry-config auth.json "ghcr.io/algotradelib/algotradelib:$CHANNEL-$PLATFORM"
         rm -f auth.json
-        tar -xzf "algotradelib-$PLATFORM.tar.gz"
+        # The library alone, should the package hold more.
+        tar -xzf "algotradelib-$PLATFORM.tar.gz" algotradelib/include/algotradelib algotradelib/lib/cmake/algotradelib
         path="$(pwd -W 2>/dev/null || pwd)/algotradelib"
         # CMake reads this variable as a list in the OS's own separator.
         if [ "$RUNNER_OS" = Windows ]; then sep=';'; else sep=':'; fi
