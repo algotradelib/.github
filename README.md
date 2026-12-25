@@ -8,7 +8,7 @@ Use them as `algotradelib/.github/actions/<name>@main`; a change here changes ev
 
 | Action | What it does |
 | --- | --- |
-| `setup-atl` | Installs algotradelib and Boost for the runner in one folder and adds it to `CMAKE_PREFIX_PATH`; output `path`. |
+| `setup-atl` | Downloads the installed algotradelib (with Boost) for the runner and adds it to `CMAKE_PREFIX_PATH`; output `path`. |
 | `setup-atlc` | Downloads atlc for the runner and puts it on `PATH`; outputs `path` and `atlc`. |
 | `setup-atlbroker` | Downloads atlbroker for the runner and puts it on `PATH`; outputs `path` and `atlbroker`. |
 | `format-check` | Checks C++ files against the repository's `.clang-format`, with no visual alignment and no padded comments, Rust with `cargo fmt --check` where there is a `Cargo.toml`, and `CHANGELOG.md` where there is one (below); inputs `files`, `exclude`, `markdown`, `tabs`. |
