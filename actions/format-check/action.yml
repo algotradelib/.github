@@ -1,4 +1,4 @@
-# Checks a repository's C++ layout against its `.clang-format`, its Rust with rustfmt and the form of its CHANGELOG.md,
+# Checks a repository's C++ layout against its `.clang-format`, its Rust with rustfmt, its shell scripts with shfmt and the form of its CHANGELOG.md,
 # after the repository is checked out:
 #
 #   - uses: actions/checkout@v7
@@ -11,7 +11,7 @@
 # The checks and their local use are in check-format.sh.
 
 name: format-check
-description: Check the C++ layout against .clang-format, Rust with rustfmt, and CHANGELOG.md's form.
+description: Check the C++ layout against .clang-format, Rust with rustfmt, shell scripts with shfmt, and CHANGELOG.md's form.
 
 inputs:
   files:
@@ -47,6 +47,15 @@ runs:
           rustup toolchain install stable --profile minimal --component rustfmt
           rustup default stable
           rustfmt --version
+        fi
+
+    # Only for a repository with shell scripts.
+    - shell: bash
+      run: |
+        if [ -n "$(git ls-files -- '*.sh')" ]; then
+          sudo apt-get update
+          sudo apt-get install -y shfmt
+          shfmt --version
         fi
 
     - shell: bash

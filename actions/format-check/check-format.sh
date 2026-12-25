@@ -10,10 +10,12 @@
 # 3. Padded trailing comments: no `//` after two or more spaces, in code, doc comments or the Markdown files.
 # 4. With FORMAT_TABS=true, no tab in the C++ files.
 # 5. rustfmt: `cargo fmt --check` for every Cargo.toml, where the repository has one.
-# 6. The changelog's form, where the repository has a CHANGELOG.md at its root (`check-changelog.awk`).
+# 6. shfmt: every *.sh, with two spaces, indented case branches and a space after a redirection.
+# 7. The changelog's form, where the repository has a CHANGELOG.md at its root (`check-changelog.awk`).
 #
 # Use the clang-format the action installs (`pipx install clang-format==23.1.3`); another version may format
-# differently. To fix a file: `clang-format -i <file>`, or `cargo fmt`.
+# differently. To fix a file: `clang-format -i <file>`, `cargo fmt`, or `shfmt -i 2 -ci -sr -w <file>`.
+# Checks 1 and 2 are left out in a repository with no C++ files and no `.clang-format`.
 #
 # Environment, each a space-separated list of git pathspecs:
 #   FORMAT_FILES     the C++ files (default: *.hpp *.cpp); extensionless headers by name or :(glob)include/<name>/*
@@ -63,16 +65,16 @@ cpp=$(git ls-files -- $FORMAT_FILES $(excludes))
 # shellcheck disable=SC2046
 markdown=$(git ls-files -- $FORMAT_MARKDOWN $(excludes))
 
-if [ -z "$cpp" ]; then
+if [ -z "$cpp" ] && [ -e .clang-format ]; then
   echo "check-format: FORMAT_FILES matches no file" >&2
   exit 1
 fi
 
-if ! printf '%s\n' "$cpp" | xargs "$CLANG_FORMAT" --dry-run --Werror; then
+if [ -n "$cpp" ] && ! printf '%s\n' "$cpp" | xargs "$CLANG_FORMAT" --dry-run --Werror; then
   failed=1
 fi
 
-if ! printf '%s\n' "$cpp" | xargs awk -f "$here/check-format.awk"; then
+if [ -n "$cpp" ] && ! printf '%s\n' "$cpp" | xargs awk -f "$here/check-format.awk"; then
   failed=1
 fi
 
@@ -99,6 +101,12 @@ for manifest in $manifests; do
     failed=1
   fi
 done
+
+# shellcheck disable=SC2046
+scripts=$(git ls-files -- '*.sh' $(excludes))
+if [ -n "$scripts" ] && ! printf '%s\n' "$scripts" | xargs shfmt -i 2 -ci -sr -d; then
+  failed=1
+fi
 
 if [ -n "$(git ls-files -- CHANGELOG.md)" ] && ! awk -f "$here/check-changelog.awk" CHANGELOG.md; then
   failed=1
