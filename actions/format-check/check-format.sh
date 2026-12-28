@@ -7,7 +7,8 @@
 # 2. Visual alignment: no code line indented more than 2 past the code line above it (`check-format.awk`).
 #    clang-format accepts its own output, and its output aligns in a few shapes it cannot avoid
 #    (`<<` under `<<`, a literal under a literal, a ternary hung from a `(`), so this is checked apart.
-# 3. Padded trailing comments: no `//` after two or more spaces, in code, doc comments or the Markdown files.
+# 3. Padded trailing comments: no `//` or `#` after two or more spaces, in the C++, Markdown, atls, TOML, YAML, CMake
+#    and shell files; `#` is not looked for in C++, nor in Markdown's Python code, where ruff wants two.
 # 4. With FORMAT_TABS=true, no tab in the C++ files.
 # 5. rustfmt: `cargo fmt --check` for every Cargo.toml, where the repository has one.
 # 6. shfmt: every *.sh, with two spaces, indented case branches and a space after a redirection.
@@ -78,12 +79,9 @@ if [ -n "$cpp" ] && ! printf '%s\n' "$cpp" | xargs awk -f "$here/check-format.aw
   failed=1
 fi
 
-# A line whose first non-blank characters are `//` is skipped: commented-out code keeps its own indentation.
-padded=$(
-  printf '%s\n' "$cpp" "$markdown" | grep -v '^$' | xargs grep -nE '[^ ] {2,}//' /dev/null | grep -vE '^[^:]+:[0-9]+: *//' || true
-)
-if [ -n "$padded" ]; then
-  printf '%s\n' "$padded" | sed 's/^\([^:]*:[0-9]*\):.*/\1: a trailing comment after more than one space/'
+# shellcheck disable=SC2046
+others=$(git ls-files -- '*.atls' '*.toml' '*.yaml' '*.yml' '*.cmake' '*CMakeLists.txt' '*.sh' $(excludes))
+if ! printf '%s\n' "$cpp" "$markdown" "$others" | grep -v '^$' | xargs awk -f "$here/check-comments.awk" /dev/null; then
   failed=1
 fi
 
