@@ -12,10 +12,11 @@
 # 4. With FORMAT_TABS=true, no tab in the C++ files.
 # 5. rustfmt: `cargo fmt --check` for every Cargo.toml, where the repository has one.
 # 6. shfmt: every *.sh, with two spaces, indented case branches and a space after a redirection.
-# 7. The changelog's form, where the repository has a CHANGELOG.md at its root (`check-changelog.awk`).
+# 7. air: every R file, where the repository has an air.toml, whose `exclude` leaves files out.
+# 8. The changelog's form, where the repository has a CHANGELOG.md at its root (`check-changelog.awk`).
 #
 # Use the clang-format the action installs (`pipx install clang-format==23.1.3`); another version may format
-# differently. To fix a file: `clang-format -i <file>`, `cargo fmt`, or `shfmt -i 2 -ci -sr -w <file>`.
+# differently. To fix a file: `clang-format -i <file>`, `cargo fmt`, `shfmt -i 2 -ci -sr -w <file>`, or `air format <file>`.
 # Checks 1 and 2 are left out in a repository with no C++ files and no `.clang-format`.
 #
 # Environment, each a space-separated list of git pathspecs:
@@ -103,6 +104,10 @@ done
 # shellcheck disable=SC2046
 scripts=$(git ls-files -- '*.sh' $(excludes))
 if [ -n "$scripts" ] && ! printf '%s\n' "$scripts" | xargs shfmt -i 2 -ci -sr -d; then
+  failed=1
+fi
+
+if [ -n "$(git ls-files -- air.toml)" ] && ! air format . --check; then
   failed=1
 fi
 
