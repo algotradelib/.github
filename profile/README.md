@@ -6,11 +6,11 @@
 
 - [algotradelib](https://github.com/algotradelib/algotradelib): A header-only C++ library for algorithmic trading.
 - [pyatl](https://github.com/algotradelib/pyatl): Python API for backtests and live trading on algotradelib
-- [atlbroker](https://github.com/algotradelib/atlbroker): Third-party brokers, from a TOML description of their API to C++
 
 ![algotradelib and its tools](images/organization.png)
 
 ## atls is a strategy language that compiles to C++ as fast as a hand-written strategy.
 
 - [atlc](https://github.com/algotradelib/atlc): The atls compiler, atls to C++
+- [atlbroker](https://github.com/algotradelib/atlbroker): Third-party brokers, from a TOML description of their API to C++
 - [cmdatl](https://github.com/algotradelib/cmdatl): CLI that builds and runs atls programs, also considering agentic AI trading
