@@ -6,6 +6,7 @@
 
 - [algotradelib](https://github.com/algotradelib/algotradelib): A header-only C++ library for algorithmic trading.
 - [pyatl](https://github.com/algotradelib/pyatl): Python API for backtests and live trading on algotradelib
+- [ratl](https://github.com/algotradelib/ratl): R package for backtests on algotradelib
 
 ![algotradelib and its tools](images/organization.png)
 
